@@ -3,3 +3,7 @@ node_modules
 *.log
 .playwright-cli/
 output/
+videos/
+.hyperframes/
+.thumbnails/
+.auto-sync/

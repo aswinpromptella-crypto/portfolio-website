@@ -2,7 +2,7 @@
 
 ## Publish website changes to GitHub
 
-When a ChatGPT or Codex task makes changes to this portfolio website, publish those changes to `main` in [aswinpromptella-crypto/portfolio-website](https://github.com/aswinpromptella-crypto/portfolio-website) before finishing the task. The user has authorized this as the default for website edits. Honor any request to keep a specific change local or to prepare a draft.
+When an Antigravity, ChatGPT, or Codex task makes changes to this portfolio website, publish those changes to `main` in [aswinpromptella-crypto/portfolio-website](https://github.com/aswinpromptella-crypto/portfolio-website) before finishing the task. The user has authorized this as the default for website edits. Honor any request to keep a specific change local or to prepare a draft.
 
 1. Check the local working tree and the current GitHub branch before editing so you can identify changes that predate the task.
 2. Verify the completed website edit. Review the files and hunks to publish, including any public assets the change needs. Preserve unrelated drafts and exclude private files, credentials, and temporary output.
