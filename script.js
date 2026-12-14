@@ -256,13 +256,12 @@
             })).filter((preview) => preview.card && preview.media);
         if (!previews.length) return;
 
-        // Keep the initial page light and respect visitors who disable automatic motion.
-        let paused = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-            || Boolean(navigator.connection && navigator.connection.saveData);
+        // Start muted video previews immediately while respecting reduced-motion preferences.
+        let paused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         let apiRequested = false;
         let apiReady = Boolean(window.YT && window.YT.Player);
         let useCounter = 0;
-        const maxPlayers = 3;
+        const maxPlayers = 4;
         let selected = new Set();
 
         const updateToggle = () => {
@@ -303,7 +302,7 @@
             const frame = document.createElement('iframe');
             const url = new URL('https://www.youtube-nocookie.com/embed/' + preview.link.dataset.videoId);
             url.search = new URLSearchParams({
-                enablejsapi: '1', autoplay: '0', mute: '1', playsinline: '1',
+                enablejsapi: '1', autoplay: '1', mute: '1', playsinline: '1',
                 controls: '0', disablekb: '1', loop: '1',
                 playlist: preview.link.dataset.videoId, rel: '0'
             }).toString();
@@ -313,7 +312,8 @@
             frame.src = url.href;
             frame.className = 'inline-video';
             frame.title = (preview.link.dataset.title || 'Brand film') + ' — muted preview';
-            frame.allow = 'autoplay; encrypted-media';
+            frame.allow = 'autoplay; encrypted-media; picture-in-picture';
+            frame.setAttribute('playsinline', '');
             frame.referrerPolicy = 'strict-origin-when-cross-origin';
             frame.tabIndex = -1;
             frame.setAttribute('aria-hidden', 'true');
@@ -334,6 +334,10 @@
                         if (playing && !selected.has(preview)) {
                             preview.player.pauseVideo();
                             preview.requested = false;
+                        } else if (event.data === window.YT.PlayerState.ENDED && selected.has(preview)) {
+                            preview.player.mute();
+                            preview.player.seekTo(0, true);
+                            preview.player.playVideo();
                         }
                         preview.media.classList.toggle('is-preview-playing', playing && selected.has(preview));
                     },
@@ -373,13 +377,28 @@
 
         function synchronize() {
             const canPlay = !paused && !document.hidden && !(dialog && dialog.open);
-            const candidates = canPlay ? previews.filter((preview) => {
-                if (preview.card.hidden || preview.failed) return false;
-                const rect = preview.media.getBoundingClientRect();
-                const visible = Math.max(0, Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 90));
-                return rect.height > 0 && visible / rect.height >= 0.45;
-            }) : [];
-            selected = new Set(candidates.slice(0, maxPlayers));
+            const activePreviews = canPlay ? previews.filter((preview) => !preview.card.hidden && !preview.failed) : [];
+            const viewportCenter = window.innerHeight / 2;
+            const preloadMargin = 500;
+            const nearViewport = activePreviews
+                .map((preview) => {
+                    const rect = preview.media.getBoundingClientRect();
+                    const inMargin = rect.height > 0 && rect.bottom >= -preloadMargin && rect.top <= window.innerHeight + preloadMargin;
+                    const distance = Math.abs((rect.top + rect.bottom) / 2 - viewportCenter);
+                    return { preview, inMargin, distance };
+                })
+                .filter((entry) => entry.inMargin)
+                .sort((a, b) => a.distance - b.distance)
+                .map((entry) => entry.preview);
+
+            // Pre-warm and auto-start the top visible films right at page load so there is no wait when scrolling on mobile.
+            const candidates = nearViewport.slice(0, maxPlayers);
+            for (const preview of activePreviews) {
+                if (candidates.length >= maxPlayers) break;
+                if (!candidates.includes(preview)) candidates.push(preview);
+            }
+
+            selected = new Set(candidates);
             previews.forEach(applyPlayback);
             if (!selected.size) return;
             if (!apiReady) {
@@ -401,8 +420,8 @@
         }
 
         const observer = new IntersectionObserver(synchronize, {
-            rootMargin: '-90px 0px 0px 0px',
-            threshold: [0, 0.45, 0.75, 1]
+            rootMargin: '500px 0px 500px 0px',
+            threshold: [0, 0.1, 0.5]
         });
         previews.forEach((preview) => observer.observe(preview.media));
         toggle.addEventListener('click', () => {
@@ -416,6 +435,7 @@
             attributes: true, attributeFilter: ['open']
         });
         updateToggle();
+        synchronize();
     }
 
     function initialize() {
